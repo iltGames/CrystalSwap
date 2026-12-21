@@ -1,7 +1,11 @@
 -- Run with lua5.1 tests/CrystalSwapTests.lua
 local now, timers, panel, buttons, calls, rows = 0, {}, nil, {}, {}, {}
 local function noop() end
+UISpecialFrames={}
 local widget = {
+    GetName=function(self) return self.name end,
+    SetBackdrop=noop, SetBackdropBorderColor=noop, SetHeight=noop, SetButtonState=noop,
+
     SetMovable=noop, EnableMouse=noop,
     StartMoving=function(self) self.dragging=true end,
     StopMovingOrSizing=function(self) self.dragging=false end,
@@ -13,19 +17,22 @@ local widget = {
     SetColorTexture=noop, SetAllPoints=noop, SetText=noop, RegisterEvent=noop,
     ClearAllPoints=noop, CreateFontString=function(self) return setmetatable({},getmetatable(self)) end,
     CreateTexture=function(self) return self end,
-    Hide=function(self) self.visible=false end, Show=function(self) self.visible=true end,
+    Hide=function(self) self.visible=false if self.OnHide then self:OnHide() end end, Show=function(self) self.visible=true end,
     Enable=function(self) self.enabled=true end, Disable=function(self) self.enabled=false end,
     SetScript=function(self,key,fn) self[key]=fn end,
 }
 local icon,cancel,closeButton
 UIParent={GetLeft=function() return 0 end, GetTop=function() return 900 end}
 Minimap={GetFrameLevel=function() return 1 end}
+local controls={}
 function CreateFrame(kind,name)
     local w = setmetatable({}, {__index=widget})
-    if kind == "Frame" then panel=w
+    w.name=name
+    if kind == "Frame" then
+        if name=="CrystalSwapPanel" then panel=w end
     elseif name=="CrystalSwapMinimapButton" then icon=w
     elseif name=="CrystalSwapCloseButton" then closeButton=w
-    elseif not cancel then cancel=w
+    elseif #controls<9 then controls[#controls+1]=w
     else buttons[#buttons+1]=w end
     return w
 end
@@ -38,6 +45,8 @@ local function advance(seconds)
     end
 end
 C_GossipInfo = {
+    GetAvailableQuests=function() return {} end,
+    GetActiveQuests=function() return {} end,
     GetOptions=function() return rows end,
     SelectOption=function(id, ...)
         assert(select("#",...)==0)
@@ -45,7 +54,10 @@ C_GossipInfo = {
     end,
 }
 SlashCmdList={}
-dofile("CrystalSwap.lua")
+local addon={}
+assert(loadfile("Pylons.lua"))("CrystalSwap",addon)
+assert(loadfile("CrystalSwap.lua"))("CrystalSwap",addon)
+cancel=controls[3]
 panel:OnEvent("PLAYER_LOGIN")
 local yellow,red=buttons[1],buttons[2]
 local function show(...)
@@ -314,3 +326,77 @@ SlashCmdList.CRYSTALSWAPRESET()
 assert(not CrystalSwapPosition and panel.point[1]=="CENTER")
 expect("")
 print("Crystal Swap passed: all 12 sticky routes, close, clear, change, timeout, movement and safety cases")
+
+local current,offers,enough,choices
+C_GossipInfo.GetAvailableQuests=function() return offers or {} end
+GameTooltip={
+    SetOwner=function(self,owner) self.owner=owner end,
+    IsOwned=function(self,owner) return self.owner==owner end,
+    SetItemByID=function(self,id) self.item=id end,
+    Show=widget.Show, Hide=widget.Hide,
+}
+local items={11566,11562,11563,11567,11564,11565}
+local function fire(e) panel:OnEvent(e) end
+local saved={source='Blue',target='Red'}
+CrystalSwapChoice=saved
+local chosen,completed,rewards=0,0,0
+GetQuestID=function() return current end
+GetNumQuestChoices=function() return choices or 0 end
+IsQuestCompletable=function() return enough end
+CompleteQuest=function() completed=completed+1 end
+GetQuestReward=function(arg) assert(arg==0) rewards=rewards+1 end
+C_GossipInfo.SelectAvailableQuest=function(id) assert(id==current) chosen=chosen+1 end
+C_GossipInfo.GetOptions=function() return {} end
+GetAvailableQuestInfo=function(i) return false,0,true,false,offers[i].questID end
+GetNumAvailableQuests=function() return #offers end
+SelectAvailableQuest=function(i) assert(i==2) chosen=chosen+1 end
+CrystalSwapPylon=999
+fire('PLAYER_LOGIN') assert(not CrystalSwapPylon)
+controls[2]:OnClick()
+for i,id in ipairs({4385,4381,4382,4386,4383,4384}) do
+    controls[3+i]:OnEnter()
+    assert(GameTooltip.visible and GameTooltip.item==items[i])
+    controls[3+i]:OnLeave()
+    assert(not GameTooltip.visible and not CrystalSwapPylon)
+    advance(2)
+    current=id
+    offers={{questID=123},{questID=id}}
+    local event=i%2==0 and 'QUEST_GREETING' or 'GOSSIP_SHOW'
+    fire(event)
+    assert(chosen==i-1)
+    controls[3+i]:OnClick()
+    assert(CrystalSwapPylon==id and controls[3+i].outline.visible)
+    fire(event)
+    assert(chosen==i)
+    fire('GOSSIP_CLOSED')
+    enough=false fire('QUEST_PROGRESS') assert(completed==i-1)
+    enough=true fire('QUEST_PROGRESS') fire('QUEST_PROGRESS') assert(completed==i)
+    current=999 fire('QUEST_COMPLETE') assert(rewards==i-1)
+    current=id choices=1 fire('QUEST_COMPLETE') assert(rewards==i-1)
+    choices=0 fire('QUEST_COMPLETE') fire('QUEST_COMPLETE') assert(rewards==i)
+    fire('QUEST_TURNED_IN') fire('QUEST_FINISHED')
+    fire(event) assert(chosen==i) fire('GOSSIP_CLOSED')
+    controls[3]:OnClick() assert(CrystalSwapChoice==saved and not CrystalSwapPylon)
+end
+advance(5)
+fire('QUEST_PROGRESS') fire('QUEST_COMPLETE') assert(rewards==6 and completed==6)
+CrystalSwapPylon=4384
+fire('PLAYER_LOGIN')
+fire('QUEST_COMPLETE') assert(rewards==7)
+fire('QUEST_FINISHED')
+advance(5)
+offers={{questID=4382}}
+fire('GOSSIP_SHOW') assert(chosen==6)
+fire('GOSSIP_CLOSED')
+assert(UISpecialFrames[1]==panel.name)
+for i=1,2 do
+    controls[i]:OnClick()
+    assert(panel:IsShown())
+    panel:Hide()
+    fire('GOSSIP_CLOSED')
+    assert(not panel:IsShown())
+    assert(CrystalSwapChoice==saved and CrystalSwapPylon==4384)
+    icon:OnClick()
+    assert(panel:IsShown())
+end
+print("Crystal Swap passed: six pylon rewards, tooltips, Escape and independent selections")

@@ -2,22 +2,19 @@
 
 Choose a Power Crystal conversion at the Achromatic Crystal in Shaper’s Terrace on WoW Forever. Save a route from the minimap and reuse it each time you open the crystal.
 
-![Blue to Red selected](https://raw.githubusercontent.com/iltGames/CrystalSwap/main/images/blue-to-red.png)
-![All twelve conversions](https://raw.githubusercontent.com/iltGames/CrystalSwap/main/images/picker.png)
-
 [Download the latest release](https://github.com/iltGames/CrystalSwap/releases/latest) and extract the ZIP into `_forever_/Interface/AddOns`. Restart WoW after a fresh install.
 
 ## Using the picker
 Click the minimap crystal or manually open the Achromatic Crystal in
 Shaper’s Terrace. Choose a source row and click a destination. With the
-crystal open this starts a swap immediately. Otherwise it saves your choice.
+crystal open this starts a swap immediately. Otherwise it saves your choice. A gold border and checkmark mark the saved destination.
 
 **Every time you manually reopen the crystal** with right-click or Interact,
 the addon tries the selected swap once. The choice is saved per character
 across reloads and logins until you choose another route or click **Clear**.
 Handle confirmations yourself. Clear cannot undo an already submitted swap.
 
-The picker stays open after gossip closes. Use **X** or the minimap icon to
+The picker stays open after gossip closes. Press **Escape** or use **X** or the minimap icon to
 hide it. The **!** on the icon means a choice is still active. Opening the
 crystal shows the picker again. Drag its title to move it, or use
 `/cswapreset` to restore the default position. Drag the minimap icon around
@@ -27,6 +24,14 @@ Only the exact source and destination gossip IDs are accepted. Missing
 options, unrelated menus, closing gossip or a four-second timeout stop the
 current attempt. Check inventory before reopening. Use `/cswapids` to
 print the current options locally.
+
+## Pylon turn-ins
+
+**Off by default.** Choose one reward on the Pylons tab to enable automatic turn-ins for this character. Hover over a reward for its item tooltip. Each turn-in spends ten of each listed color. Selecting a reward while its pylon is open can spend crystals immediately.
+
+Open the matching pylon for each exchange. Click **Clear** on Pylons to stop. This leaves your Achromatic Crystal swap intact. Closing the picker keeps both settings active.
+
+Pylon automation has only been tested with simulated quest events. Check your bags after the first exchange. If the pylon doesn't respond, run `/cswapids` with the dialogue open to see quest and gossip IDs.
 
 ## Smoke test
 

@@ -1,5 +1,7 @@
-Crystal Swap 1.5.0 for WoW Forever
+Crystal Swap 1.6.0 for WoW Forever
 
-Choose any of the twelve Power Crystal conversions from the minimap or at the Achromatic Crystal in Shaper’s Terrace. Your choice and picker position are saved per character. Each manual opening attempts one swap. Click Clear to stop using the saved choice.
+The picker now highlights your saved swap with a gold border and checkmark. Press Escape to close the window without clearing your choices.
 
-Extract the CrystalSwap folder into _forever_/Interface/AddOns.
+The new Pylons tab shows all six Un'Goro rewards, crystal costs and item tooltips. Turn-ins are off by default. Choosing a reward enables automatic turn-in at its pylon and can spend crystals immediately if the pylon is open. Click Clear on that tab to stop.
+
+Pylon automation passed simulated tests and still needs in-game testing. Check your inventory after the first exchange.

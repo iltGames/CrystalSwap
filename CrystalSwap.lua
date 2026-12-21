@@ -1,19 +1,48 @@
+local _, addon = ...
 local TIMEOUT, CLICK_GUARD = 4, 0.6
-local panel = CreateFrame("Frame", nil, UIParent)
-panel:SetSize(326, 222)
+local panel = CreateFrame("Frame", "CrystalSwapPanel", UIParent, "BackdropTemplate")
+table.insert(UISpecialFrames, panel:GetName())
+panel:SetSize(394, 298)
 panel:SetFrameStrata("DIALOG")
 panel:SetClampedToScreen(true)
 panel:Hide()
 
-local background = panel:CreateTexture(nil, "BACKGROUND")
-background:SetAllPoints()
-background:SetColorTexture(0.04, 0.05, 0.09, 0.96)
-local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-title:SetPoint("TOP", 0, -10)
+panel:SetBackdrop({
+    bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+    tile = true, tileSize = 32, edgeSize = 28,
+    insets = { left=7, right=7, top=7, bottom=7 },
+})
+local crystalIcon = "Interface\\Icons\\INV_Misc_Gem_Crystal_02"
+local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+title:SetPoint("TOP", 0, -16)
+for _, y in ipairs({ -80, -248 }) do
+    local divider = panel:CreateTexture(nil, "ARTWORK")
+    divider:SetPoint("TOPLEFT", 18, y)
+    divider:SetPoint("TOPRIGHT", -18, y)
+    divider:SetHeight(1)
+    divider:SetColorTexture(0.85, 0.62, 0.25, 0.55)
+end
 
 local colors = { "Blue", "Yellow", "Red", "Green" }
 local tint = { Blue="70baff", Yellow="ffdf55", Red="ff6868", Green="68eb84" }
 local buttons = {}
+local swaps = CreateFrame("Frame", nil, panel)
+local pylons = CreateFrame("Frame", nil, panel)
+for _, page in ipairs({swaps, pylons}) do
+    page:SetPoint("TOPLEFT", 0, -34)
+    page:SetPoint("BOTTOMRIGHT")
+end
+local showingPylons = false
+local function tab(text, x)
+    local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    button:SetPoint("TOP", x, -45)
+    button:SetSize(170, 28)
+    button:SetText(text)
+    return button
+end
+local swapTab, pylonTab = tab("Crystal Swaps", -89), tab("Pylons", 89)
+local pylonButtons = {}
 local menu, options, pending
 local unlockAt = 0
 local visible, dialogueOpen = false, false
@@ -24,7 +53,9 @@ local function positionPanel()
     local pos = CrystalSwapPosition
     if type(pos) == "table" and type(pos.x) == "number" and type(pos.y) == "number" then
         panel:SetPoint("TOPLEFT", UIParent, "TOPLEFT", pos.x, pos.y)
-    elseif not menu then
+    elseif showingPylons and QuestFrame and QuestFrame:IsShown() then
+        panel:SetPoint("TOPLEFT", QuestFrame, "TOPRIGHT", 8, -32)
+    elseif not menu and not (showingPylons and GossipFrame and GossipFrame:IsShown()) then
         panel:SetPoint("CENTER", UIParent, "CENTER")
     elseif GossipFrame then
         panel:SetPoint("TOPLEFT", GossipFrame, "TOPRIGHT", 8, -32)
@@ -51,7 +82,11 @@ local function finishMove(self)
     positionPanel()
 end
 panel:SetScript("OnDragStop", finishMove)
-panel:SetScript("OnHide", finishMove)
+panel:SetScript("OnHide", function(self)
+    -- Escape hides the frame directly, bypassing the minimap toggle.
+    if not self:IsShown() then visible = false end
+    finishMove(self)
+end)
 
 SLASH_CRYSTALSWAPRESET1 = "/cswapreset"
 SlashCmdList.CRYSTALSWAPRESET = function()
@@ -62,10 +97,10 @@ end
 
 local cancel = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 cancel:SetSize(78, 24)
-cancel:SetPoint("BOTTOMRIGHT", -9, 8)
+cancel:SetPoint("BOTTOMRIGHT", -18, 16)
 cancel:SetText("Clear")
-local status = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-status:SetPoint("BOTTOMLEFT", 10, 14)
+local status = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+status:SetPoint("LEFT", panel, "BOTTOMLEFT", 20, 28)
 
 local icon = CreateFrame("Button", "CrystalSwapMinimapButton", Minimap)
 icon:SetSize(32, 32)
@@ -76,7 +111,7 @@ icon:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 local gem = icon:CreateTexture(nil, "ARTWORK")
 gem:SetSize(20, 20)
 gem:SetPoint("CENTER", -1, 1)
-gem:SetTexture("Interface\\Icons\\INV_Misc_Gem_Crystal_02")
+gem:SetTexture(crystalIcon)
 local border = icon:CreateTexture(nil, "OVERLAY")
 border:SetSize(54, 54)
 border:SetPoint("TOPLEFT")
@@ -130,15 +165,41 @@ local function readMenu()
     return page, ids
 end
 
+local function colored(color)
+    return "|cff" .. tint[color] .. color .. "|r"
+end
+
 local function render()
     local choice = CrystalSwapChoice
-    marker:SetShown(choice ~= nil)
+    local recipe = addon.recipes[CrystalSwapPylon]
+    marker:SetShown(choice ~= nil or recipe ~= nil)
     if not visible then panel:Hide() return end
+    swaps:SetShown(not showingPylons)
+    pylons:SetShown(showingPylons)
+    swapTab:SetButtonState(showingPylons and "NORMAL" or "PUSHED", not showingPylons)
+    pylonTab:SetButtonState(showingPylons and "PUSHED" or "NORMAL", showingPylons)
+    title:SetText("|T" .. crystalIcon .. ":22|t " .. (pending and "Please wait..." or "Crystal Swap"))
+    panel:Show()
+    if showingPylons then
+        cancel:SetShown(recipe ~= nil)
+        status:SetText(recipe and ("Auto turn-in: Crystal " .. recipe[2])
+            or "Choose a reward for each pylon opening")
+        for id, button in pairs(pylonButtons) do
+            local selected = id == CrystalSwapPylon
+            button.outline:SetShown(selected)
+            button:SetText((selected and "|TInterface\\Buttons\\UI-CheckBox-Check:18|t" or "")
+                .. "Crystal " .. addon.recipes[id][2])
+        end
+        return
+    end
     cancel:SetShown(choice ~= nil)
-    status:SetText(choice and ("Each opening: " .. choice.source .. " to " .. choice.target)
+    status:SetText(choice and ("Each opening: " .. colored(choice.source) .. " to " .. colored(choice.target))
         or "Choose a swap for each crystal opening")
-    title:SetText(pending and "Please wait..." or "Crystal Swap")
     for _, route in ipairs(buttons) do
+        local selected = choice and choice.source == route.source and choice.target == route.target
+        route.outline:SetShown(selected == true)
+        route.button:SetText((selected and "|TInterface\\Buttons\\UI-CheckBox-Check:20|t" or "")
+            .. colored(route.target))
         local available = not menu or (menu == "main" and options[route.source])
             or (menu == route.source and options[route.target])
         if available and not pending and GetTime() >= unlockAt then
@@ -147,12 +208,23 @@ local function render()
             route.button:Disable()
         end
     end
-    panel:Show()
 end
 
+swapTab:SetScript("OnClick", function()
+    showingPylons = false
+    render()
+end)
+pylonTab:SetScript("OnClick", function()
+    showingPylons = true
+    render()
+end)
 cancel:SetScript("OnClick", function()
-    CrystalSwapChoice = nil
-    pending = nil
+    if showingPylons then
+        CrystalSwapPylon = nil
+    else
+        CrystalSwapChoice = nil
+        pending = nil
+    end
     render()
 end)
 local function togglePanel()
@@ -162,7 +234,7 @@ local function togglePanel()
 end
 icon:SetScript("OnClick", togglePanel)
 local closeButton = CreateFrame("Button", "CrystalSwapCloseButton", panel, "UIPanelCloseButton")
-closeButton:SetPoint("TOPRIGHT", -1, -1)
+closeButton:SetPoint("TOPRIGHT", -6, -6)
 closeButton:SetScript("OnClick", togglePanel)
 icon:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -171,6 +243,8 @@ icon:SetScript("OnEnter", function(self)
     if choice then
         GameTooltip:AddLine("Each opening: " .. choice.source .. " to " .. choice.target)
     end
+    local recipe = addon.recipes[CrystalSwapPylon]
+    if recipe then GameTooltip:AddLine("Pylon auto turn-in: Crystal " .. recipe[2]) end
     GameTooltip:AddLine("Click to toggle the picker. Drag to move.", 1, 1, 1)
     GameTooltip:Show()
 end)
@@ -208,26 +282,64 @@ local function choose(source, target, opening)
     C_GossipInfo.SelectOption(ids[key])
 end
 
-local function colored(color)
-    return "|cff" .. tint[color] .. color .. "|r"
+local function choiceButton(parent, x, y, width)
+    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    button:SetSize(width, 32)
+    button:SetPoint("TOPLEFT", x, y)
+    local outline = CreateFrame("Frame", nil, button, "BackdropTemplate")
+    outline:SetPoint("TOPLEFT", -3, 3)
+    outline:SetPoint("BOTTOMRIGHT", 3, -3)
+    outline:SetBackdrop({ edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", edgeSize=14 })
+    outline:SetBackdropBorderColor(1, 0.8, 0.15)
+    outline:EnableMouse(false)
+    button.outline = outline
+    return button
+end
+
+local function hideRewardTooltip(self)
+    if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+end
+
+for i, row in ipairs(addon.pylons) do
+    local y = -52 - (i-1)*54
+    local label = pylons:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    label:SetPoint("LEFT", pylons, "TOPLEFT", 20, y-20)
+    label:SetText(row[1])
+    for col = 2, 3 do
+        local recipe = row[col]
+        local button = choiceButton(pylons, 76 + (col-2)*152, y, 145)
+        local cost = pylons:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        cost:SetPoint("TOP", button, "BOTTOM", 0, -2)
+        cost:SetText("10 " .. colored(recipe[3]) .. " + 10 " .. colored(recipe[4]))
+        button:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetItemByID(recipe.itemID)
+            GameTooltip:Show()
+        end)
+        button:SetScript("OnLeave", hideRewardTooltip)
+        button:SetScript("OnHide", hideRewardTooltip)
+        button:SetScript("OnClick", function()
+            CrystalSwapPylon = recipe[1]
+            render()
+            addon.selectPylonQuest()
+        end)
+        pylonButtons[recipe[1]] = button
+    end
 end
 
 local function addRow(source, row)
-    local label = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    local y = -32 - (row - 1) * 38
-    label:SetPoint("LEFT", panel, "TOPLEFT", 10, y - 16)
+    local label = swaps:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local y = -54 - (row - 1) * 40
+    label:SetPoint("RIGHT", swaps, "TOPLEFT", 83, y - 16)
     label:SetText(colored(source) .. " to")
-    local x = 86
+    local x = 94
     for _, color in ipairs(colors) do
         if color ~= source then
             local target = color
-            local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-            button:SetSize(76, 32)
-            button:SetPoint("TOPLEFT", x, y)
-            button:SetText(colored(target))
+            local button = choiceButton(swaps, x, y, 90)
             button:SetScript("OnClick", function() choose(source, target) end)
-            buttons[#buttons+1] = { button=button, source=source, target=target }
-            x = x + 78
+            buttons[#buttons+1] = { button=button, outline=button.outline, source=source, target=target }
+            x = x + 96
         end
     end
 end
@@ -237,7 +349,20 @@ panel:RegisterEvent("GOSSIP_SHOW")
 panel:RegisterEvent("GOSSIP_CLOSED")
 panel:RegisterEvent("PLAYER_LEAVING_WORLD")
 panel:RegisterEvent("PLAYER_LOGIN")
+for _, event in ipairs({"QUEST_GREETING", "QUEST_PROGRESS", "QUEST_COMPLETE", "QUEST_DETAIL",
+    "QUEST_FINISHED", "QUEST_TURNED_IN"}) do
+    panel:RegisterEvent(event)
+end
 panel:SetScript("OnEvent", function(_, event)
+    if addon.pylonEvent(event) then
+        if not visible or not showingPylons then
+            showingPylons, visible = true, true
+            positionPanel()
+        end
+        render()
+        return
+    end
+    if event:match("^QUEST_") then return end
     if event == "PLAYER_LOGIN" then
         local choice = CrystalSwapChoice
         if type(choice) ~= "table" or not tint[choice.source]
@@ -259,6 +384,7 @@ panel:SetScript("OnEvent", function(_, event)
     dialogueOpen = true
     menu, options = readMenu()
     if opening and menu then
+        showingPylons = false
         if not visible then
             visible = true
             positionPanel()
@@ -281,6 +407,7 @@ end)
 
 SLASH_CRYSTALSWAP1 = "/cswapids"
 SlashCmdList.CRYSTALSWAP = function()
+    addon.printPylonIDs()
     for _, row in ipairs(C_GossipInfo.GetOptions() or {}) do
         print(tostring(row.gossipOptionID), row.name or "")
     end

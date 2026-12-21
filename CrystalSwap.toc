@@ -1,7 +1,8 @@
 ## Interface: 16001
 ## Title: Crystal Swap
-## Notes: Swap power crystals at the Achromatic Crystal.
-## Version: 1.5.0
-## SavedVariablesPerCharacter: CrystalSwapPosition, CrystalSwapChoice
+## Notes: Swap power crystals and turn them in at Un'Goro pylons.
+## Version: 1.6.0
+## SavedVariablesPerCharacter: CrystalSwapPosition, CrystalSwapChoice, CrystalSwapPylon
 
+Pylons.lua
 CrystalSwap.lua
