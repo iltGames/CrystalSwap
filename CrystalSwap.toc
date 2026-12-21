@@ -1,0 +1,7 @@
+## Interface: 16001
+## Title: Crystal Swap
+## Notes: Swap power crystals at the Achromatic Crystal.
+## Version: 1.5.0
+## SavedVariablesPerCharacter: CrystalSwapPosition, CrystalSwapChoice
+
+CrystalSwap.lua

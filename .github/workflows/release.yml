@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - CrystalSwap.toc
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      verify_only:
+        description: Validate the package and CurseForge authentication without publishing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crystal-swap-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.ref == 'refs/heads/main' ||
+      (github.event_name == 'release' && !github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.package.outputs.tag }}
+      commit: ${{ steps.package.outputs.commit }}
+      checksum: ${{ steps.package.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Run Lua tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1
+          lua5.1 tests/CrystalSwapTests.lua
+
+      - name: Package and publish the TOC version
+        id: package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          VERIFY_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_only }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^## Version: //p' CrystalSwap.toc)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo 'Expected a version in major.minor.patch format in CrystalSwap.toc' >&2
+            exit 1
+          fi
+          tag="v$version"
+          commit="$(git rev-parse HEAD)"
+          if [[ -n "$RELEASE_TAG" && "$RELEASE_TAG" != "$tag" ]]; then
+            echo "Release tag $RELEASE_TAG does not match TOC version $tag." >&2
+            exit 1
+          fi
+          archive="CrystalSwap-$version.zip"
+          git archive --format=zip --prefix=CrystalSwap/ --output="$archive" HEAD -- \
+            CrystalSwap.toc CrystalSwap.lua README.md
+          unzip -t "$archive"
+          bash -n scripts/Publish-CurseForge.sh
+          while IFS= read -r entry; do
+            unzip -p "$archive" "CrystalSwap/$entry" >/dev/null
+          done < <(grep '\.lua$' CrystalSwap.toc)
+
+          if [[ "$VERIFY_ONLY" == true ]]; then
+            printf 'tag=%s\ncommit=%s\n' "$tag" "$commit" >> "$GITHUB_OUTPUT"
+            echo "Verified $archive. Publishing skipped."
+            exit 0
+          fi
+
+          if release=$(gh release view "$tag" --json isDraft,isPrerelease,assets); then
+            if jq -e '.isDraft or .isPrerelease' <<< "$release" >/dev/null; then
+              echo "Release $tag is a draft or prerelease. Publishing skipped."
+              exit 0
+            fi
+            git fetch --no-tags origin "refs/tags/$tag"
+            if [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" != "$commit" ]]; then
+              echo "Release $tag already exists for a different commit. Bump the TOC version to publish this commit."
+              exit 0
+            fi
+            if ! jq -e --arg name "$archive" 'any(.assets[]; .name == $name)' <<< "$release" >/dev/null; then
+              gh release upload "$tag" "$archive"
+            fi
+          else
+            gh release create "$tag" "$archive" --target "$commit" --title "Crystal Swap $tag" --notes-file CHANGELOG.txt
+          fi
+          checksum=$(sha256sum "$archive")
+          printf 'tag=%s\ncommit=%s\nchecksum=%s\n' "$tag" "$commit" "${checksum%% *}" >> "$GITHUB_OUTPUT"
+
+  curseforge:
+    name: Verify or publish to CurseForge
+    needs: release
+    if: >-
+      needs.release.outputs.tag != '' &&
+      vars.CURSEFORGE_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.release.outputs.commit }}
+          persist-credentials: false
+
+      - name: Check CurseForge authentication or upload the release archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
+          RELEASE_CHECKSUM: ${{ needs.release.outputs.checksum }}
+          VERIFY_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_only }}
+        run: bash scripts/Publish-CurseForge.sh

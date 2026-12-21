@@ -1,0 +1,5 @@
+Crystal Swap 1.5.0 for WoW Forever
+
+Choose any of the twelve Power Crystal conversions from the minimap or at the Achromatic Crystal in Shaper’s Terrace. Your choice and picker position are saved per character. Each manual opening attempts one swap. Click Clear to stop using the saved choice.
+
+Extract the CrystalSwap folder into _forever_/Interface/AddOns.
