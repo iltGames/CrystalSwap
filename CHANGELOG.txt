@@ -1,7 +1,3 @@
-Crystal Swap 1.6.0 for WoW Forever
+Crystal Swap 1.6.1 for WoW Forever
 
-The picker now highlights your saved swap with a gold border and checkmark. Press Escape to close the window without clearing your choices.
-
-The new Pylons tab shows all six Un'Goro rewards, crystal costs and item tooltips. Turn-ins are off by default. Choosing a reward enables automatic turn-in at its pylon and can spend crystals immediately if the pylon is open. Click Clear on that tab to stop.
-
-Pylon automation passed simulated tests and still needs in-game testing. Check your inventory after the first exchange.
+Pylon turn-ins have been confirmed in game. This update removes the testing warning from the guide. Turn-ins remain off by default. Choose a reward on the Pylons tab to enable them or click Clear on that tab to stop.

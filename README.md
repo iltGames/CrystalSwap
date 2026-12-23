@@ -31,7 +31,7 @@ print the current options locally.
 
 Open the matching pylon for each exchange. Click **Clear** on Pylons to stop. This leaves your Achromatic Crystal swap intact. Closing the picker keeps both settings active.
 
-Pylon automation has only been tested with simulated quest events. Check your bags after the first exchange. If the pylon doesn't respond, run `/cswapids` with the dialogue open to see quest and gossip IDs.
+If the pylon doesn't respond, run `/cswapids` with the dialogue open to see quest and gossip IDs.
 
 ## Smoke test
 
