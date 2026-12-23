@@ -1,3 +1,3 @@
-Crystal Swap 1.6.1 for WoW Forever
+Crystal Swap 1.6.2 for WoW Forever
 
-Pylon turn-ins have been confirmed in game. This update removes the testing warning from the guide. Turn-ins remain off by default. Choose a reward on the Pylons tab to enable them or click Clear on that tab to stop.
+The Crystal Swaps tab now shows how many Blue, Yellow, Red and Green Power Crystals you carry under each source color. Counts refresh when you open the tab or your bags change. Bank items are excluded.

@@ -2,7 +2,17 @@
 local now, timers, panel, buttons, calls, rows = 0, {}, nil, {}, {}, {}
 local function noop() end
 UISpecialFrames={}
+local swaps, counts = nil, {}
+local bags = {[11184]=0, [11188]=7, [11186]=35, [11185]=123}
+C_Item = {GetItemCount=function(id, bank, charges)
+    assert(bank == false and charges == false)
+    return assert(bags[id])
+end}
 local widget = {
+    SetFormattedText=function(self, fmt, value)
+        counts[self.point[2].text:match("(%u%l+)|r to")] = string.format(fmt, value)
+    end,
+    UnregisterEvent=function(self,event) assert(self.event==event) self.event=nil end,
     GetName=function(self) return self.name end,
     SetBackdrop=noop, SetBackdropBorderColor=noop, SetHeight=noop, SetButtonState=noop,
 
@@ -14,7 +24,7 @@ local widget = {
     SetShown=function(self,v) self.visible=v end, IsShown=function(self) return self.visible end,
     SetSize=noop, SetFrameStrata=noop, SetClampedToScreen=noop,
     SetPoint=function(self,...) self.point={...} end,
-    SetColorTexture=noop, SetAllPoints=noop, SetText=noop, RegisterEvent=noop,
+    SetColorTexture=noop, SetAllPoints=noop, SetText=function(self,text) self.text=text end, RegisterEvent=function(self,event) self.event=event end,
     ClearAllPoints=noop, CreateFontString=function(self) return setmetatable({},getmetatable(self)) end,
     CreateTexture=function(self) return self end,
     Hide=function(self) self.visible=false if self.OnHide then self:OnHide() end end, Show=function(self) self.visible=true end,
@@ -25,11 +35,12 @@ local icon,cancel,closeButton
 UIParent={GetLeft=function() return 0 end, GetTop=function() return 900 end}
 Minimap={GetFrameLevel=function() return 1 end}
 local controls={}
-function CreateFrame(kind,name)
+function CreateFrame(kind,name,parent)
     local w = setmetatable({}, {__index=widget})
     w.name=name
     if kind == "Frame" then
         if name=="CrystalSwapPanel" then panel=w end
+        if panel and parent==panel and not swaps then swaps=w end
     elseif name=="CrystalSwapMinimapButton" then icon=w
     elseif name=="CrystalSwapCloseButton" then closeButton=w
     elseif #controls<9 then controls[#controls+1]=w
@@ -57,6 +68,20 @@ SlashCmdList={}
 local addon={}
 assert(loadfile("Pylons.lua"))("CrystalSwap",addon)
 assert(loadfile("CrystalSwap.lua"))("CrystalSwap",addon)
+swaps:OnShow()
+assert(swaps.event=="BAG_UPDATE_DELAYED")
+assert(counts.Blue=="0 in bags" and counts.Yellow=="7 in bags")
+assert(counts.Red=="35 in bags" and counts.Green=="123 in bags")
+bags[11184]=10
+swaps:OnEvent("BAG_UPDATE_DELAYED")
+assert(counts.Blue=="10 in bags" and #calls==0)
+swaps:OnHide()
+assert(not swaps.event)
+bags[11186]=0
+swaps:OnShow()
+assert(counts.Red=="0 in bags")
+swaps:OnHide()
+print("Crystal Swap passed: all four bag counts, inventory changes and reopening")
 cancel=controls[3]
 panel:OnEvent("PLAYER_LOGIN")
 local yellow,red=buttons[1],buttons[2]

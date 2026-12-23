@@ -327,11 +327,16 @@ for i, row in ipairs(addon.pylons) do
     end
 end
 
+local crystalIDs = { Blue=11184, Green=11185, Red=11186, Yellow=11188 }
+local bagCounts = {}
 local function addRow(source, row)
     local label = swaps:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     local y = -54 - (row - 1) * 40
-    label:SetPoint("RIGHT", swaps, "TOPLEFT", 83, y - 16)
+    label:SetPoint("RIGHT", swaps, "TOPLEFT", 83, y - 9)
     label:SetText(colored(source) .. " to")
+    local count = swaps:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    count:SetPoint("TOPRIGHT", label, "BOTTOMRIGHT", 0, -2)
+    bagCounts[source] = count
     local x = 94
     for _, color in ipairs(colors) do
         if color ~= source then
@@ -344,6 +349,20 @@ local function addRow(source, row)
     end
 end
 for row, source in ipairs(colors) do addRow(source, row) end
+
+local function updateBagCounts()
+    for color, count in pairs(bagCounts) do
+        count:SetFormattedText("%d in bags", C_Item.GetItemCount(crystalIDs[color], false, false))
+    end
+end
+swaps:SetScript("OnShow", function(self)
+    self:RegisterEvent("BAG_UPDATE_DELAYED")
+    updateBagCounts()
+end)
+swaps:SetScript("OnEvent", updateBagCounts)
+swaps:SetScript("OnHide", function(self)
+    self:UnregisterEvent("BAG_UPDATE_DELAYED")
+end)
 
 panel:RegisterEvent("GOSSIP_SHOW")
 panel:RegisterEvent("GOSSIP_CLOSED")

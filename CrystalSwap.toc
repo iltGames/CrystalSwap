@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Crystal Swap
 ## Notes: Swap power crystals and turn them in at Un'Goro pylons.
-## Version: 1.6.1
+## Version: 1.6.2
 ## SavedVariablesPerCharacter: CrystalSwapPosition, CrystalSwapChoice, CrystalSwapPylon
 
 Pylons.lua
