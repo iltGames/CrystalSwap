@@ -2,6 +2,8 @@
 
 Choose a Power Crystal conversion at the Achromatic Crystal in Shaper’s Terrace on WoW Forever. Save a route from the minimap and reuse it each time you open the crystal.
 
+![Crystal Swap picker showing bag counts and Yellow to Red selected](https://raw.githubusercontent.com/iltGames/CrystalSwap/main/images/yellow-to-red.png)
+
 [Download the latest release](https://github.com/iltGames/CrystalSwap/releases/latest) and extract the ZIP into `_forever_/Interface/AddOns`. Restart WoW after a fresh install.
 
 ## Using the picker
